@@ -1,6 +1,7 @@
 import { data } from "react-router";
 import { z } from "zod";
 import { parseFormData } from "~/lib/validation";
+import { FEEDBACK_LIMITS } from "./limits";
 
 /** Runs a program with its arguments, never through a shell, and resolves with its stdout. */
 export type RunCommand = (command: string, args: string[]) => Promise<string>;
@@ -8,8 +9,22 @@ export type RunCommand = (command: string, args: string[]) => Promise<string>;
 export type FeedbackDeps = { isDev: boolean; run: RunCommand };
 
 const feedbackSchema = z.object({
-  title: z.string().trim().min(1, "Give the feedback a title."),
-  description: z.string().trim().min(1, "Say what happened."),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Give the feedback a title.")
+    .max(
+      FEEDBACK_LIMITS.title,
+      `Keep the title to ${FEEDBACK_LIMITS.title} characters.`
+    ),
+  description: z
+    .string()
+    .trim()
+    .min(1, "Say what happened.")
+    .max(
+      FEEDBACK_LIMITS.description,
+      `Keep the description to ${FEEDBACK_LIMITS.description} characters.`
+    ),
   page: z.string().default("/"),
 });
 

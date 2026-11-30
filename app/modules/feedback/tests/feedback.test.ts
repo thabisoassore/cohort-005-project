@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createFeedback, type RunCommand } from "../index.server";
+import { FEEDBACK_LIMITS } from "../index";
 
 const ISSUE_URL = "https://github.com/alice/cadence/issues/7";
 
@@ -101,5 +102,72 @@ describe("fileIssue", () => {
 
     expect(thrown).toMatchObject({ init: { status: 500 } });
     expect(calls.map((call) => call.command)).toEqual(["git"]);
+  });
+
+  it("throws 400 and runs nothing for a blank description", async () => {
+    const { run, calls } = fakeRun("git@github.com:alice/cadence.git");
+
+    const thrown = await createFeedback({ isDev: true, run })
+      .fileIssue(feedbackRequest({ ...validFields, description: "\n " }))
+      .catch((error) => error);
+
+    expect(thrown).toMatchObject({
+      init: { status: 400 },
+      data: "Say what happened.",
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("accepts a title and description exactly at their limits", async () => {
+    const { run, calls } = fakeRun("git@github.com:alice/cadence.git");
+    const title = "t".repeat(FEEDBACK_LIMITS.title);
+
+    await createFeedback({ isDev: true, run }).fileIssue(
+      feedbackRequest({
+        ...validFields,
+        title,
+        description: "d".repeat(FEEDBACK_LIMITS.description),
+      })
+    );
+
+    expect(calls[1].args[5]).toBe(title);
+  });
+
+  it("throws 400 and runs nothing for a title over the limit", async () => {
+    const { run, calls } = fakeRun("git@github.com:alice/cadence.git");
+
+    const thrown = await createFeedback({ isDev: true, run })
+      .fileIssue(
+        feedbackRequest({
+          ...validFields,
+          title: "t".repeat(FEEDBACK_LIMITS.title + 1),
+        })
+      )
+      .catch((error) => error);
+
+    expect(thrown).toMatchObject({
+      init: { status: 400 },
+      data: "Keep the title to 256 characters.",
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("throws 400 and runs nothing for a description over the limit", async () => {
+    const { run, calls } = fakeRun("git@github.com:alice/cadence.git");
+
+    const thrown = await createFeedback({ isDev: true, run })
+      .fileIssue(
+        feedbackRequest({
+          ...validFields,
+          description: "d".repeat(FEEDBACK_LIMITS.description + 1),
+        })
+      )
+      .catch((error) => error);
+
+    expect(thrown).toMatchObject({
+      init: { status: 400 },
+      data: "Keep the description to 60000 characters.",
+    });
+    expect(calls).toEqual([]);
   });
 });
